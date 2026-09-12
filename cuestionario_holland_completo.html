@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventario de Preferencias Vocacionales - Holland (protocolo completo)</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+</head>
+<body class="bg-slate-50">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const EMAILJS_SERVICE_ID  = 'service_bud6ajg';
+    const EMAILJS_TEMPLATE_ID = 'template_t0jrj7q';
+    const EMAILJS_PUBLIC_KEY  = 'qew_tFc57J8DMmEnt';
+    const STORAGE_KEY = 'holland-ampliado-v1';
+
+    // ── Íconos simples ──────────────────────────────────────────────────────
+    const Icon = ({ d, size = 16 }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={d} />
+      </svg>
+    );
+    const ChevronLeft  = ({ className }) => <Icon d="M15 18l-6-6 6-6" />;
+    const ChevronRight = ({ className }) => <Icon d="M9 18l6-6-6-6" />;
+    const Check        = ({ className }) => <Icon d="M20 6L9 17l-5-5" />;
+    const X            = ({ className }) => <Icon d="M18 6L6 18M6 6l12 12" />;
+    const Download     = ({ className }) => <Icon d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />;
+    const RotateCcw    = ({ className }) => <Icon d="M3 12a9 9 0 109-9 9 9 0 00-9 9M3 3v6h6" />;
+    const FileText     = ({ className }) => <Icon d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8" />;
+    const User         = ({ className }) => <Icon d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z" />;
+
+    // ── Datos ───────────────────────────────────────────────────────────────
+    const occupations = [
+      "Criminólogo","Investigador privado","Empleado de restaurant","Detective","Diseñador de pre-prensa",
+      "Vendedor de hortalizas","Profesor de Educación física","Humorista","Fotógrafo","Diplomático",
+      "Mecánico de aviones","Meteorólogo","Sociólogo","Bibliotecario","Corredor de la Bolsa",
+      "Poeta","Buzo","Técnico de inventarios","Profesor de Arte dramático","Abogado",
+      "Especialista en vida animal","Biólogo","Profesor Educación Media","Empleado de comercio exterior","Agente de aduanas",
+      "Director de orquesta sinfónica","Paracaidista","Veterinario","Profesor Educación Básica","Médico",
+      "Mecánico automotriz","Astrónomo","Experto en delincuencia juvenil","Analista de presupuesto","Ejecutivo de agencia de publicidad",
+      "Músico","Karateca","Empleado de oficina de correo","Ingeniero de investigación experimental","Acomodador de teatro",
+      "Mueblista","Tecnólogo Médico","Educador especial en lenguaje","Contador Auditor","Representante de fábrica",
+      "Autor","Bombero","Vendedor de pasajes aéreos","Animador de espectáculos","Director de financiera",
+      "Relojero","Antropólogo","Orientador matrimonial","Investigador de crédito","Productor de TV",
+      "Actor/Actriz","Entrenador de animales salvajes","Supervisor administrativo","Kinesiólogo","Cajero",
+      "Técnico dental","Médico veterinario","Director de colegio","Taquígrafo de tribunal","Gerente de hotel",
+      "Escritor","Acróbata","Vendedor viajero","Atleta profesional","Sobrecargo de buses interprovinciales",
+      "Inspector de construcciones","Químico","Presidente de Junta de Vecinos","Cajero","Gerente de empresa",
+      "Arreglador musical","Jinete profesional","Decorador de interiores","Piloto de aviones","Presidente de Banco",
+      "Radio operador","Investigador científico independiente","Psicólogo clínico","Inspector de impuesto","Concesionario automotriz",
+      "Periodista","Motociclista","Gerente de tienda grande","Árbitro deportivo","Cartero",
+      "Jefe de taller automotriz","Escritor de artículos científicos","Profesor jefe","Empleado administrativo","Locutor de radio y TV",
+      "Pintor retratista","Técnico en explosiones","Oficial de las FFAA","Profesor de Castellano","Funcionario de la ONU",
+      "Experto en patología de árboles","Editor de revistas científicas","Director de Hogar de Menores","Operador de instalaciones informáticas","Agente de rentas",
+      "Cantante","Agente de Investigaciones de Chile","Agente de custodia para libertad provisional","Astronauta","Profesor universitario",
+      "Chofer de bus interprovincial","Geólogo","Jefe de grupos juveniles","Analista de finanzas","Comerciante",
+      "Compositor","Andinista","Maestro de cocina","Director de teatro","Venta de boletos",
+      "Técnico industrial","Botánico","Orientador personal","Telegrafista","Director de publicidad",
+      "Escultor","Explorador","Profesor de Jardín Infantil","Experto en control de calidad","Ministro de la Corte Suprema",
+      "Conductor de tren","Asistente de investigaciones científicas","Asistente Social psiquiátrico","Empleado de contabilidad","Promotor de deportes",
+      "Dramaturgo","Piloto de pruebas aéreas","Programador de computadores","Diseñador de modas","Chofer de camión",
+      "Técnico electrónico","Físico","Orientador vocacional","Inspector de Bancos","Gerente de ventas",
+      "Caricaturista","Corredor de autos","Ingeniero Forestal","Asistente Social","Vendedor",
+      "Administrador de funeraria","Mentalista/Ilusionista","Arquitecto","Empleado de envíos y entregas","Psicólogo criminalista",
+      "Empleado de seguros","Peluquero","Cobrador de cuentas","Vigilante de pabellón carcelario","Masajista"
+    ];
+
+
+    const RIASEC_KEYS = {
+      R: { nombre:'Realista',     items:[11,21,31,41,51,61,71,81,91,101,111,121,131,141], color:'amber'   },
+      I: { nombre:'Investigador', items:[12,22,32,42,52,62,72,82,92,102,112,122,132,142], color:'sky'     },
+      A: { nombre:'Artista',      items:[16,26,36,46,56,66,76,86,96,106,116,126,136,146], color:'fuchsia' },
+      S: { nombre:'Social',       items:[13,23,33,43,53,63,73,83,93,103,113,123,133,143], color:'emerald' },
+      E: { nombre:'Emprendedor',  items:[15,25,35,45,55,65,75,85,95,105,115,125,135,145], color:'rose'    },
+      C: { nombre:'Convencional', items:[14,24,34,44,54,64,74,84,94,104,114,124,134,144], color:'indigo'  },
+    };
+
+    const RIASEC_INFO = {
+      R: { nombre:'Realista',     lema:'Manejar y manipular',       objeto:'Objetos, instrumentos, maquinaria y animales',  descripcion:'Personas con capacidades deportivas o mecánicas. Prefieren trabajar con objetos, máquinas, herramientas, plantas o animales, o estar al aire libre. Prefieren los problemas concretos a los abstractos.', fortalezas:['Trabajo manual','Coordinación física','Resolución práctica','Manejo de herramientas','Habilidad técnica'], ejemplos:'Ingeniero, mecánico, agricultor, bombero, técnico, electricista, deportista, veterinario', icono:'🔧', hex:'#f59e0b', hexLight:'#fef3c7' },
+      I: { nombre:'Investigador', lema:'Comprender y controlar',    objeto:'Fenómenos físicos, biológicos y culturales',     descripcion:'Personas que aman observar, aprender, indagar, analizar, evaluar o resolver problemas, principalmente de naturaleza científica o matemática. Prefieren trabajar con ideas más que con personas.', fortalezas:['Pensamiento analítico','Curiosidad intelectual','Trabajo independiente','Resolución compleja','Reflexión profunda'], ejemplos:'Biólogo, médico, físico, programador, psicólogo, químico, astrónomo, investigador', icono:'🔬', hex:'#0ea5e9', hexLight:'#e0f2fe' },
+      A: { nombre:'Artista',      lema:'Crear y autoexpresar',      objeto:'Materiales físicos, verbales o humanos',         descripcion:'Personas con capacidades artísticas, innovadoras o intuitivas. Aman trabajar en situaciones no estructuradas, usando su creatividad o su imaginación.', fortalezas:['Creatividad','Originalidad','Sensibilidad estética','Imaginación','Expresión personal'], ejemplos:'Músico, escritor, diseñador, actor, fotógrafo, arquitecto, pintor, periodista', icono:'🎨', hex:'#d946ef', hexLight:'#fae8ff' },
+      S: { nombre:'Social',       lema:'Apoyar y servir',           objeto:'Personas',                                       descripcion:'Personas que aman trabajar con la gente para informar, esclarecer, ayudar, formar o cuidar. Prefieren resolver los problemas mediante el diálogo.', fortalezas:['Empatía','Escucha activa','Capacidad de enseñar','Trabajo en equipo','Vocación de ayuda'], ejemplos:'Profesor, enfermero, psicólogo, trabajador social, terapeuta, educador', icono:'❤️', hex:'#10b981', hexLight:'#d1fae5' },
+      E: { nombre:'Emprendedor',  lema:'Lograr, persuadir, demostrar', objeto:'Con personas',                               descripcion:'Personas que aman trabajar con la gente: influenciarla, persuadirla, dirigirla o gestionarla, para una ganancia económica o para alcanzar objetivos organizacionales.', fortalezas:['Liderazgo','Persuasión','Iniciativa','Visión estratégica','Toma de decisiones'], ejemplos:'Abogado, empresario, gerente, vendedor, ejecutivo, político, director', icono:'📊', hex:'#f43f5e', hexLight:'#ffe4e6' },
+      C: { nombre:'Convencional', lema:'Conservar y mantener',      objeto:'Información y datos',                           descripcion:'Personas que aman trabajar con datos, que tienen capacidades numéricas o administrativas. Realizan las cosas en detalle y siguen instrucciones. Prefieren las situaciones estructuradas.', fortalezas:['Orden','Precisión','Atención al detalle','Fiabilidad','Organización sistemática'], ejemplos:'Contador, administrativo, bibliotecario, cajero, controlador, recepcionista, auditor', icono:'📋', hex:'#6366f1', hexLight:'#e0e7ff' },
+    };
+
+    const colorClasses = {
+      amber:   { bg:'bg-amber-50',   border:'border-amber-300',   text:'text-amber-800',   bar:'bg-amber-500',   solid:'bg-amber-600'   },
+      sky:     { bg:'bg-sky-50',     border:'border-sky-300',     text:'text-sky-800',     bar:'bg-sky-500',     solid:'bg-sky-600'     },
+      fuchsia: { bg:'bg-fuchsia-50', border:'border-fuchsia-300', text:'text-fuchsia-800', bar:'bg-fuchsia-500', solid:'bg-fuchsia-600' },
+      emerald: { bg:'bg-emerald-50', border:'border-emerald-300', text:'text-emerald-800', bar:'bg-emerald-500', solid:'bg-emerald-600' },
+      rose:    { bg:'bg-rose-50',    border:'border-rose-300',    text:'text-rose-800',    bar:'bg-rose-500',    solid:'bg-rose-600'    },
+      indigo:  { bg:'bg-indigo-50',  border:'border-indigo-300',  text:'text-indigo-800',  bar:'bg-indigo-500',  solid:'bg-indigo-600'  },
+    };
+
+    // ── Helpers ─────────────────────────────────────────────────────────────
+    function calcularRIASEC(responses) {
+      const res = {};
+      Object.entries(RIASEC_KEYS).forEach(([cod, cfg]) => {
+        const si = cfg.items.filter(n => responses[n-1] === 'SI');
+        res[cod] = { ...cfg, codigo:cod, total:cfg.items.length, puntaje:si.length, itemsMarcados:si, porcentaje:(si.length/cfg.items.length)*100 };
+      });
+      return res;
+    }
+
+    function permutaciones(arr, k) {
+      if (k===0) return [[]];
+      if (arr.length===0) return [];
+      const result = [];
+      for (let i=0;i<arr.length;i++) {
+        const resto = [...arr.slice(0,i),...arr.slice(i+1)];
+        for (const p of permutaciones(resto,k-1)) result.push([arr[i],...p]);
+      }
+      return result;
+    }
+
+    function generarCodigosHolland(ordenado) {
+      const grupos=[];
+      let ga=[],pa=null;
+      for (const r of ordenado) {
+        if (r.puntaje!==pa) { if(ga.length) grupos.push(ga); ga=[r.codigo]; pa=r.puntaje; } else ga.push(r.codigo);
+      }
+      if(ga.length) grupos.push(ga);
+      function gen(gs,rest) {
+        if(rest===0) return [[]];
+        if(gs.length===0) return [];
+        const [fst,...rs]=gs;
+        const tok=Math.min(fst.length,rest);
+        const pp=permutaciones(fst,tok);
+        if(tok===rest) return pp;
+        const sub=gen(rs,rest-tok);
+        const out=[];
+        for(const p of pp) for(const s of sub) out.push([...p,...s]);
+        return out;
+      }
+      return [...new Set(gen(grupos,3).map(c=>c.join('')))];
+    }
+
+    // ── Hexágono ─────────────────────────────────────────────────────────────
+    // Vértices fijos: R(280,108) I(419,183) A(419,333) S(280,408) E(141,333) C(141,183) — centro(280,258) r=150
+    const VERTICES = {
+      R:{ x:280,y:108,  dx:0,   dy:-1   },
+      I:{ x:419,y:183,  dx:0.866,dy:-0.5 },
+      A:{ x:419,y:333,  dx:0.866,dy:0.5  },
+      S:{ x:280,y:408,  dx:0,   dy:1    },
+      E:{ x:141,y:333,  dx:-0.866,dy:0.5 },
+      C:{ x:141,y:183,  dx:-0.866,dy:-0.5},
+    };
+    const PASTEL = {
+      R:{ fill:'#fef3c7', stroke:'#f59e0b', text:'#b45309', score:'#d97706' },
+      I:{ fill:'#e0f2fe', stroke:'#0ea5e9', text:'#0369a1', score:'#0284c7' },
+      A:{ fill:'#fae8ff', stroke:'#d946ef', text:'#a21caf', score:'#c026d3' },
+      S:{ fill:'#d1fae5', stroke:'#10b981', text:'#047857', score:'#059669' },
+      E:{ fill:'#ffe4e6', stroke:'#f43f5e', text:'#be123c', score:'#e11d48' },
+      C:{ fill:'#e0e7ff', stroke:'#6366f1', text:'#4338ca', score:'#4f46e5' },
+    };
+    const LABEL_CONFIG = {
+      R:{ lx:280, ly:57,  la:280, licon:70,  anchor:'middle' },
+      I:{ lx:460, ly:191, la:460, licon:176, anchor:'start'  },
+      A:{ lx:460, ly:341, la:460, licon:326, anchor:'start'  },
+      S:{ lx:280, ly:463, la:280, licon:448, anchor:'middle' },
+      E:{ lx:100, ly:341, la:100, licon:326, anchor:'end'    },
+      C:{ lx:100, ly:191, la:100, licon:176, anchor:'end'    },
+    };
+    const ICONS = { R:'🔧', I:'🔬', A:'🎨', S:'❤️', E:'📊', C:'📋' };
+    const NAMES = { R:'Realista', I:'Investigador', A:'Artista', S:'Social', E:'Emprendedor', C:'Convencional' };
+    const ORDEN = ['R','I','A','S','E','C'];
+
+    function HexagonoRIASEC({ codigosDestacados=[], puntajes=null, maxP=14 }) {
+      const cx=280, cy=258, r=150;
+
+      // Radar polygon calculado desde puntajes reales
+      const radarPts = ORDEN.map(cod=>{
+        const p = puntajes?.[cod]?.puntaje ?? 0;
+        const v = VERTICES[cod];
+        const ratio = p / maxP;
+        return `${cx + r*ratio*v.dx},${cy + r*ratio*v.dy}`;
+      }).join(' ');
+
+      // Grid hexágonos al 25%, 50%, 75%
+      const gridLevels = [0.25, 0.5, 0.75];
+      const gridPolys = gridLevels.map(lv =>
+        ORDEN.map(cod=>{
+          const v=VERTICES[cod];
+          return `${cx+r*lv*v.dx},${cy+r*lv*v.dy}`;
+        }).join(' ')
+      );
+
+      return (
+        <svg viewBox="-30 0 620 520" className="w-full h-auto max-w-lg mx-auto">
+          <defs>
+            <filter id="hexGlow"><feGaussianBlur stdDeviation="4" result="cb"/><feMerge><feMergeNode in="cb"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            <filter id="hexShadow"><feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#00000018"/></filter>
+          </defs>
+
+          {/* Fondo */}
+          <circle cx={cx} cy={cy} r="195" fill="#f8fafc" stroke="#e2e8f0" strokeWidth="1"/>
+
+          {/* Triángulos de sección */}
+          {ORDEN.map((cod,i)=>{
+            const v1=VERTICES[cod], v2=VERTICES[ORDEN[(i+1)%6]];
+            const info=RIASEC_INFO[cod];
+            return <path key={cod} d={`M${cx},${cy} L${v1.x},${v1.y} L${v2.x},${v2.y}Z`}
+              fill={info.hex} fillOpacity="0.07" stroke={info.hex} strokeWidth="0.6" strokeOpacity="0.35"/>;
+          })}
+
+          {/* Grid */}
+          {gridPolys.map((pts,i)=>
+            <polygon key={i} points={pts} fill="none" stroke="#e2e8f0" strokeWidth="0.8" strokeDasharray="4,4"/>
+          )}
+          <polygon points={ORDEN.map(c=>`${VERTICES[c].x},${VERTICES[c].y}`).join(' ')}
+            fill="none" stroke="#cbd5e1" strokeWidth="1.2"/>
+
+          {/* Líneas radiales */}
+          {ORDEN.map(cod=>{
+            const v=VERTICES[cod];
+            return <line key={cod} x1={cx} y1={cy} x2={v.x} y2={v.y} stroke="#e2e8f0" strokeWidth="1"/>;
+          })}
+
+          {/* Área radar */}
+          {puntajes && <>
+            <polygon points={radarPts} fill="#818cf8" fillOpacity="0.13"
+              stroke="#818cf8" strokeWidth="2" strokeOpacity="0.6" strokeLinejoin="round"/>
+            {ORDEN.map(cod=>{
+              const p=puntajes[cod]?.puntaje??0, v=VERTICES[cod], ratio=p/maxP;
+              const px=cx+r*ratio*v.dx, py=cy+r*ratio*v.dy;
+              const pas=PASTEL[cod];
+              return <circle key={cod} cx={px} cy={py} r="5" fill={pas.fill} stroke={pas.stroke} strokeWidth="2"/>;
+            })}
+          </>}
+
+          {/* Nodos de vértice */}
+          {ORDEN.map(cod=>{
+            const v=VERTICES[cod], pas=PASTEL[cod], lc=LABEL_CONFIG[cod];
+            const dest=codigosDestacados.includes(cod);
+            const p=puntajes?.[cod]?.puntaje;
+            return (
+              <g key={cod}>
+                <circle cx={v.x} cy={v.y} r="28"
+                  fill={dest?pas.stroke:pas.fill}
+                  stroke={pas.stroke} strokeWidth={dest?3:2.5}
+                  filter={dest?'url(#hexGlow)':'url(#hexShadow)'}/>
+                <text x={v.x} y={v.y-5} textAnchor="middle" dominantBaseline="middle"
+                  fontSize="17" fontWeight="900" fill={dest?'white':pas.text}>{cod}</text>
+                {p!=null && <text x={v.x} y={v.y+10} textAnchor="middle" dominantBaseline="middle"
+                  fontSize="10" fontWeight="700" fill={dest?'rgba(255,255,255,0.9)':pas.score}>{p}/{maxP}</text>}
+                <text x={lc.la} y={lc.licon} textAnchor={lc.anchor} fontSize="11">{ICONS[cod]}</text>
+                <text x={lc.lx} y={lc.ly} textAnchor={lc.anchor} fontSize="12" fontWeight="700"
+                  fill={dest?pas.stroke:pas.text}>{NAMES[cod]}</text>
+              </g>
+            );
+          })}
+
+          {/* Centro */}
+          <circle cx={cx} cy={cy} r="30" fill="white" stroke="#e2e8f0" strokeWidth="1.5" filter="url(#hexShadow)"/>
+          <text x={cx} y={cy-6} textAnchor="middle" fontSize="9" fontWeight="700" fill="#64748b" letterSpacing="1">RIASEC</text>
+          <text x={cx} y={cy+7} textAnchor="middle" fontSize="8" fill="#94a3b8">Holland</text>
+        </svg>
+      );
+    }
+
+    // ── Ikigai ───────────────────────────────────────────────────────────────
+    function IkigaiSVG() {
+      return (
+        <svg viewBox="0 0 500 480" className="w-full h-auto max-w-lg mx-auto">
+          <defs>
+            <filter id="ikShadow"><feDropShadow dx="0" dy="2" stdDeviation="4" floodColor="#00000015"/></filter>
+            <clipPath id="cL"><circle cx="195" cy="195" r="110"/></clipPath>
+            <clipPath id="cR"><circle cx="305" cy="195" r="110"/></clipPath>
+            <clipPath id="cBL"><circle cx="195" cy="295" r="110"/></clipPath>
+            <clipPath id="cBR"><circle cx="305" cy="295" r="110"/></clipPath>
+          </defs>
+
+          {/* Fondo */}
+          <rect width="500" height="480" fill="#fafafa" rx="16"/>
+
+          {/* Círculos pastel */}
+          <circle cx="195" cy="195" r="110" fill="#f3e8ff" stroke="#a855f7" strokeWidth="1.5" opacity="0.85" filter="url(#ikShadow)"/>
+          <circle cx="305" cy="195" r="110" fill="#dbeafe" stroke="#3b82f6" strokeWidth="1.5" opacity="0.85" filter="url(#ikShadow)"/>
+          <circle cx="195" cy="295" r="110" fill="#fef3c7" stroke="#f59e0b" strokeWidth="1.5" opacity="0.85" filter="url(#ikShadow)"/>
+          <circle cx="305" cy="295" r="110" fill="#d1fae5" stroke="#10b981" strokeWidth="1.5" opacity="0.85" filter="url(#ikShadow)"/>
+
+          {/* Zonas de intersección */}
+          <circle cx="305" cy="195" r="110" fill="#c4b5fd" fillOpacity="0.35" clipPath="url(#cL)"/>
+          <circle cx="195" cy="295" r="110" fill="#fde68a" fillOpacity="0.35" clipPath="url(#cL)"/>
+          <circle cx="305" cy="295" r="110" fill="#6ee7b7" fillOpacity="0.35" clipPath="url(#cR)"/>
+          <circle cx="305" cy="295" r="110" fill="#fde68a" fillOpacity="0.35" clipPath="url(#cBL)"/>
+
+          {/* Etiquetas de intersección */}
+          <text x="250" y="148" textAnchor="middle" fontSize="10" fontWeight="700" fill="#7c3aed" opacity="0.9">PASIÓN</text>
+          <text x="148" y="248" textAnchor="middle" fontSize="10" fontWeight="700" fill="#b45309" opacity="0.9">VOCACIÓN</text>
+          <text x="352" y="248" textAnchor="middle" fontSize="10" fontWeight="700" fill="#047857" opacity="0.9">MISIÓN</text>
+          <text x="250" y="352" textAnchor="middle" fontSize="10" fontWeight="700" fill="#047857" opacity="0.9">PROFESIÓN</text>
+
+          {/* Centro — IKIGAI */}
+          <circle cx="250" cy="245" r="36" fill="white" stroke="#e2e8f0" strokeWidth="1.5" filter="url(#ikShadow)"/>
+          <text x="250" y="239" textAnchor="middle" fontSize="10" fontWeight="900" fill="#1e293b" letterSpacing="1.5">IKIGAI</text>
+          <text x="250" y="253" textAnchor="middle" fontSize="8" fill="#94a3b8">生き甲斐</text>
+
+          {/* Etiquetas externas */}
+          <text x="130" y="78" textAnchor="middle" fontSize="16">💜</text>
+          <text x="130" y="97" textAnchor="middle" fontSize="13" fontWeight="800" fill="#7c3aed">Lo que</text>
+          <text x="130" y="113" textAnchor="middle" fontSize="13" fontWeight="800" fill="#7c3aed">AMO</text>
+
+          <text x="370" y="78" textAnchor="middle" fontSize="16">💙</text>
+          <text x="370" y="97" textAnchor="middle" fontSize="13" fontWeight="800" fill="#1d4ed8">Lo que el mundo</text>
+          <text x="370" y="113" textAnchor="middle" fontSize="13" fontWeight="800" fill="#1d4ed8">NECESITA</text>
+
+          <text x="130" y="388" textAnchor="middle" fontSize="16">🧡</text>
+          <text x="130" y="407" textAnchor="middle" fontSize="13" fontWeight="800" fill="#b45309">Para lo que</text>
+          <text x="130" y="423" textAnchor="middle" fontSize="13" fontWeight="800" fill="#b45309">soy BUENO</text>
+
+          <text x="370" y="388" textAnchor="middle" fontSize="16">💚</text>
+          <text x="370" y="407" textAnchor="middle" fontSize="13" fontWeight="800" fill="#047857">Lo que pueden</text>
+          <text x="370" y="423" textAnchor="middle" fontSize="13" fontWeight="800" fill="#047857">PAGARME</text>
+        </svg>
+      );
+    }
+
+    // ── Tarjeta tipología ────────────────────────────────────────────────────
+    function TarjetaTipoRIASEC({ codigo, etiquetaPosicion, puntaje, total }) {
+      const info=RIASEC_INFO[codigo];
+      return (
+        <div className="rounded-xl overflow-hidden border border-slate-200 shadow-sm">
+          <div className="px-4 py-3 flex items-center justify-between text-white" style={{background:`linear-gradient(135deg,${info.hex},${info.hex}dd)`}}>
+            <div className="flex items-center gap-3">
+              <div className="text-3xl">{info.icono}</div>
+              <div>
+                <div className="text-[10px] font-medium opacity-90 tracking-wider">{etiquetaPosicion}</div>
+                <div className="font-bold text-lg leading-tight">{codigo} — {info.nombre}</div>
+              </div>
+            </div>
+            <div className="text-right"><div className="text-2xl font-bold">{puntaje}</div><div className="text-[10px] opacity-90">de {total}</div></div>
+          </div>
+          <div className="p-4 bg-white space-y-3" style={{backgroundColor:info.hexLight+'40'}}>
+            <div className="italic text-sm" style={{color:info.hex}}>"{info.lema}" {info.objeto&&<span className="not-italic text-slate-600">— {info.objeto}</span>}</div>
+            <p className="text-sm text-slate-700 leading-relaxed">{info.descripcion}</p>
+            <div>
+              <div className="text-xs font-semibold text-slate-700 mb-1.5">Fortalezas características:</div>
+              <div className="flex flex-wrap gap-1.5">
+                {info.fortalezas.map(f=><span key={f} className="text-xs px-2 py-0.5 rounded-full bg-white border" style={{borderColor:info.hex,color:info.hex}}>{f}</span>)}
+              </div>
+            </div>
+            <div className="text-xs text-slate-600"><strong>Ejemplos de profesiones:</strong> {info.ejemplos}</div>
+          </div>
+        </div>
+      );
+    }
+
+    // ── Ítems del protocolo (Inventario de Preferencias Vocacionales de Holland) ──
+    // Fuente: protocolo en Word. 11 ítems por dimensión en Actividades y Habilidades.
+    const ACTIVIDADES = {
+      R: ["Reparar artículos eléctricos","Reparar automóviles","Reparar artículos mecánicos","Hacer artículos de madera","Conducir camiones y tractores","Utilizar herramientas mecánicas o de herrería","Acondicionar un automóvil o bicicletas para carreras","Tomar un curso taller","Tomar un curso de dibujo mecánico","Tomar un curso de labrado de madera","Tomar un curso de mecánica automotriz"],
+      I: ["Leer libros o revistas científicas","Trabajar en un laboratorio","Trabajar en un proyecto científico","Construir modelos de cohetes","Trabajar en un equipo de química","Leer temas espaciales por mí mismo/a","Resolver problemas de matemáticas o ajedrez","Tomar un curso de química","Tomar un curso de física","Tomar un curso de geometría","Tomar un curso de biología"],
+      A: ["Bosquejar, dibujar o pintar","Asistir a conciertos","Diseñar muebles o edificios","Tocar en una banda, conjunto u orquesta","Tocar un instrumento musical","Ir a recitales, conciertos o comedias musicales","Leer novelas y temas de actualidad","Hacer retratos o fotografía creativa","Leer teatro","Leer o escribir poesía","Tomar un curso de arte"],
+      S: ["Escribir cartas a los amigos","Ir a la iglesia","Pertenecer a grupos sociales","Ayudar a otros en sus problemas personales","Cuidar a niños","Asistir a fiestas","Bailar","Leer sobre psicología","Asistir a reuniones y conferencias","Asistir a eventos deportivos","Hacer nuevos amigos"],
+      E: ["Influir en los demás","Vender","Discutir sobre política","Administrar mi propio servicio o negocio","Asistir a conferencias","Ofrecer charlas","Ser oficial de cualquier grupo","Supervisar el trabajo de otros","Conocer a gente importante","Dirigir a un grupo para la consecución de un fin","Participar en una campaña política"],
+      C: ["Mantener en orden mi escritorio y habitación","Mecanografiar documentos o cartas para mí o para otros","Sumar, restar, multiplicar números en negocios o administración","Manejar máquinas de negocios de cualquier tipo","Llevar un registro pormenorizado de gastos","Tomar un curso de mecanografía","Tomar un curso de comercio","Tomar un curso de contabilidad","Tomar un curso de matemáticas comerciales","Archivar cartas, informes, registros, etc.","Escribir cartas de negocios"],
+    };
+    const HABILIDADES = {
+      R: ["He utilizado herramientas eléctricas de taller de carpintería, como la sierra o el torno eléctrico","Sé cómo usar un voltímetro","Puedo ajustar un carburador","He trabajado con herramientas eléctricas de mecánica, como taladro y rectificadora","Puedo darle acabado nuevo a los muebles de madera manchados o barnizados","Puedo leer copias heliográficas (planos)","Puedo hacer reparaciones de aparatos eléctricos","Puedo reparar muebles","Puedo hacer dibujos mecánicos","Puedo hacer reparaciones sencillas de televisión","Puedo hacer reparaciones simples de gasfitería"],
+      I: ["Puedo entender cómo funciona una aspiradora","Nombraría tres alimentos de alto contenido proteico","Puedo entender la vida media de un elemento radioactivo","Puedo usar las tablas de logaritmos","Puedo utilizar una calculadora científica","Puedo usar un microscopio","Puedo identificar tres constelaciones de estrellas","Puedo describir el funcionamiento de los leucocitos","Puedo interpretar fórmulas de química sencillas","Puedo entender por qué los satélites artificiales no caen a la tierra","He participado en certámenes o concursos científicos"],
+      A: ["Puedo tocar un instrumento musical","Puedo participar en grupos corales de dos o cuatro voces","Puedo tocar como solista musical","Puedo actuar en una obra de teatro","Puedo leer interpretativamente","Sé bailar danza moderna o clásica","Puedo dibujar a una persona de manera que pueda reconocerse","Puedo pintar o esculpir","Puedo hacer artículos de cerámica","Puedo diseñar vestuarios, carteles o muebles","Escribo bien cuentos o poesías"],
+      S: ["Tengo habilidad para explicar cosas a otras personas","He participado en campañas de caridad o beneficencia","Tengo habilidad para cooperar y trabajar en grupo","Tengo habilidad para entretener a personas mayores","Soy un buen anfitrión / una buena anfitriona","Tengo facilidad para enseñar a los niños","Puedo planear pasatiempos para una fiesta","Tengo habilidad para animar a personas con problemas o enojadas","He trabajado como voluntario/a en un hospital, clínica o en un hogar","Puedo planear actividades sociales de una escuela u organización","Tengo facilidad para captar la personalidad de los individuos"],
+      E: ["He sido elegido/a para desempeñar un cargo en el colegio","Puedo supervisar el trabajo de otros","Tengo energía y entusiasmo poco comunes","Tengo habilidad para decirle a las personas cómo hacer las cosas","Soy un buen vendedor / una buena vendedora","He sido portavoz de un grupo para presentar sugerencias o quejas","Gané un premio como reconocimiento a mi desempeño como líder","He organizado algún club, grupo o equipo","He puesto un negocio o servicio","Sé cómo tener éxito como dirigente","Soy bueno/a para defender mis ideas y discutirlas"],
+      C: ["Escribo rápidamente en un computador","Sé manejar una impresora o fotocopiadora","Sé tomar buenos apuntes","Tengo habilidad para organizar información y preparar archivos","He realizado trabajos de oficina","Sé utilizar planillas de cálculo (Excel) o realizar contabilidad","Me demoro poco en tramitar documentos","Sé utilizar una calculadora","Puedo contabilizar haberes y deberes","Sé utilizar un computador","Puedo llevar registros de compra y venta"],
+    };
+    // Autoevaluaciones: nota de 1 a 7, una por dimensión
+    const AUTOEVAL1 = [
+      { dim:'R', t:'Habilidad mecánica' },
+      { dim:'I', t:'Habilidad científica' },
+      { dim:'A', t:'Habilidad artística' },
+      { dim:'S', t:'Habilidad pedagógica (para enseñar)' },
+      { dim:'E', t:'Habilidad para ventas' },
+      { dim:'C', t:'Habilidades de oficina' },
+    ];
+    const AUTOEVAL2 = [
+      { dim:'R', t:'Destrezas manuales' },
+      { dim:'I', t:'Capacidad matemática' },
+      { dim:'A', t:'Habilidad musical' },
+      { dim:'S', t:'Sociabilidad' },
+      { dim:'E', t:'Capacidades gerenciales' },
+      { dim:'C', t:'Capacidades administrativas y de oficina' },
+    ];
+
+    // ── Construcción de las cinco partes ──────────────────────────────────────
+    function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+    function mezclar(arr, seed){ const r=mulberry32(seed); const a=[...arr]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+    // Orden fijo (semilla) para que el ítem N sea siempre el mismo entre aplicaciones
+    function aplanar(obj, seed){ const out=[]; ORDEN.forEach(d=>obj[d].forEach(t=>out.push({t,dim:d}))); return mezclar(out, seed); }
+
+    const DIM_DE_OCUPACION = {};
+    Object.entries(RIASEC_KEYS).forEach(([d,cfg])=>cfg.items.forEach(n=>{ DIM_DE_OCUPACION[n-1]=d; }));
+
+    const PARTES = [
+      { id:'act', num:1, titulo:'Actividades', corto:'Actividades', tipo:'lista', porPagina:11,
+        instr:'Marque SÍ en todas aquellas actividades que le agrada realizar. Marque NO si no le agradan.',
+        pregunta:'¿Le agrada realizar esta actividad?', items: aplanar(ACTIVIDADES, 11) },
+      { id:'hab', num:2, titulo:'Habilidades', corto:'Habilidades', tipo:'lista', porPagina:11,
+        instr:'Marque SÍ en las actividades que puede realizar bien. Marque NO si no sabe hacerlas o le cuesta.',
+        pregunta:'¿Puede realizar bien esta actividad?', items: aplanar(HABILIDADES, 23) },
+      { id:'ocu', num:3, titulo:'Ocupaciones', corto:'Ocupaciones', tipo:'lista', porPagina:10,
+        instr:'Marque SÍ en todas las ocupaciones que le interesen, agraden o atraigan. Marque NO si no le atraen.',
+        pregunta:'¿Le interesa, agrada o atrae esta ocupación?', items: occupations.map((t,i)=>({ t, dim: DIM_DE_OCUPACION[i]||null })) },
+      { id:'ae1', num:4, titulo:'Autoevaluación de habilidades (1)', corto:'Autoeval. 1', tipo:'escala', porPagina:6,
+        instr:'Califique de 1 a 7 (siendo 7 la nota máxima) sus habilidades, en comparación con otras personas de su edad.',
+        pregunta:null, items: AUTOEVAL1 },
+      { id:'ae2', num:5, titulo:'Autoevaluación de habilidades (2)', corto:'Autoeval. 2', tipo:'escala', porPagina:6,
+        instr:'Califique de 1 a 7 sus destrezas y capacidades para cada una de las siguientes áreas.',
+        pregunta:null, items: AUTOEVAL2 },
+    ];
+    PARTES.forEach(p=>{ p.paginas=Math.ceil(p.items.length/p.porPagina); });
+    const PAGINAS = [];
+    PARTES.forEach(p=>{ for(let i=0;i<p.paginas;i++) PAGINAS.push({ parte:p, pag:i }); });
+    const TOTAL_ITEMS = PARTES.reduce((s,p)=>s+p.items.length,0);
+    const MAX_FILA = { act:11, hab:11, ocu:14, ae1:7, ae2:7 };
+    const NOMBRE_FILA = { act:'Actividades', hab:'Habilidades', ocu:'Ocupaciones', ae1:'Autoevaluación 1', ae2:'Autoevaluación 2' };
+    const MAX_SUMA = 15; // 5 filas × 3 puntos
+    const key = (pid,i)=>pid+'-'+i;
+
+    // ── Cálculo según el protocolo ─────────────────────────────────────────────
+    // 1) Puntaje por fila y dimensión: nº de SÍ (Actividades, Habilidades, Ocupaciones) o nota 1–7 (Autoevaluaciones)
+    function calcularFilas(resp){
+      const filas={};
+      PARTES.forEach(p=>{
+        const fila={R:0,I:0,A:0,S:0,E:0,C:0};
+        p.items.forEach((it,i)=>{
+          if(!it.dim) return;
+          const v=resp[key(p.id,i)];
+          if(p.tipo==='lista'){ if(v==='SI') fila[it.dim]+=1; }
+          else if(typeof v==='number'){ fila[it.dim]=v; }
+        });
+        filas[p.id]=fila;
+      });
+      return filas;
+    }
+    // 2) Lugares por fila: se "encierran" los tres puntajes más altos. Regla de empate: los puntajes
+    //    iguales comparten el mismo lugar (1º, 2º o 3º valor distinto). Un puntaje 0 no obtiene lugar.
+    function lugaresDeFila(fila){
+      const vals=[...new Set(Object.values(fila).filter(v=>v>0))].sort((a,b)=>b-a).slice(0,3);
+      const out={};
+      ORDEN.forEach(d=>{ const i=vals.indexOf(fila[d]); out[d]= i===-1?0:i+1; });
+      return out;
+    }
+    // 3) Primeros ×3, segundos ×2, terceros ×1 → SUMA por dimensión (máximo 15)
+    function calcularSuma(lugares){
+      const cont={}; ORDEN.forEach(d=>cont[d]={ primeros:0, segundos:0, terceros:0, suma:0 });
+      Object.values(lugares).forEach(l=>ORDEN.forEach(d=>{ if(l[d]===1)cont[d].primeros++; else if(l[d]===2)cont[d].segundos++; else if(l[d]===3)cont[d].terceros++; }));
+      ORDEN.forEach(d=>{ cont[d].suma=cont[d].primeros*3+cont[d].segundos*2+cont[d].terceros; });
+      return cont;
+    }
+    // Códigos de hasta 3 letras; los puntajes 0 no entran (si sólo hay dos dimensiones con puntaje, el código tiene dos letras)
+    function codigosDe(puntajesPorDim){
+      const o=ORDEN.map(d=>({ codigo:d, puntaje:puntajesPorDim[d] })).filter(x=>x.puntaje>0).sort((a,b)=>b.puntaje-a.puntaje);
+      if(o.length===0) return [];
+      const k=Math.min(3,o.length);
+      const grupos=[]; let ga=[],pa=null;
+      for(const r of o){ if(r.puntaje!==pa){ if(ga.length) grupos.push(ga); ga=[r.codigo]; pa=r.puntaje; } else ga.push(r.codigo); }
+      if(ga.length) grupos.push(ga);
+      function gen(gs,rest){
+        if(rest===0) return [[]];
+        if(gs.length===0) return [];
+        const [fst,...rs]=gs; const tok=Math.min(fst.length,rest); const pp=permutaciones(fst,tok);
+        if(tok===rest) return pp;
+        const sub=gen(rs,rest-tok); const out=[]; for(const p of pp) for(const s of sub) out.push([...p,...s]); return out;
+      }
+      return [...new Set(gen(grupos,k).map(c=>c.join('')))];
+    }
+    function calcularResultado(resp){
+      const filas=calcularFilas(resp);
+      const lugares={}; Object.entries(filas).forEach(([k,f])=>{ lugares[k]=lugaresDeFila(f); });
+      const cont=calcularSuma(lugares);
+      const riasec={};
+      ORDEN.forEach(d=>{ riasec[d]={ ...RIASEC_KEYS[d], codigo:d, puntaje:cont[d].suma, total:MAX_SUMA, porcentaje:cont[d].suma/MAX_SUMA*100 }; });
+      const ord=Object.values(riasec).sort((a,b)=>b.puntaje-a.puntaje);
+      const sumas={}; ORDEN.forEach(d=>sumas[d]=cont[d].suma);
+      const codigos=codigosDe(sumas);
+      const codigosFila={}; Object.entries(filas).forEach(([k,f])=>{ codigosFila[k]=codigosDe(f); });
+      const respaldo={};
+      PARTES.filter(p=>p.tipo==='lista').forEach(p=>{
+        let si=0, siPunt=0, tot=0;
+        p.items.forEach((it,i)=>{ const v=resp[key(p.id,i)]; if(it.dim) tot++; if(v==='SI'){ si++; if(it.dim) siPunt++; } });
+        respaldo[p.id]={ si, siPunt, tot, mostrados:p.items.length };
+      });
+      return { filas, lugares, cont, riasec, ord, codigos, codigosFila, respaldo };
+    }
+    function textoResultado(patientInfo, resp){
+      const R=calcularResultado(resp);
+      const linea=R.codigos.length>1?R.codigos.join(' / ')+'  (empate)':(R.codigos[0]||'---');
+      const pad=(s,n)=>String(s).padStart(n,' ');
+      const hoja=['FILA               '+ORDEN.map(d=>pad(d,4)).join('')+'   máx.']
+        .concat(Object.keys(R.filas).map(k=>NOMBRE_FILA[k].padEnd(19)+ORDEN.map(d=>pad(R.filas[k][d],4)).join('')+'   /'+MAX_FILA[k]));
+      const lug=['                   '+ORDEN.map(d=>pad(d,4)).join('')]
+        .concat([['Primeros (×3)','primeros'],['Segundos (×2)','segundos'],['Terceros (×1)','terceros'],['SUMA','suma']].map(([n,k])=>n.padEnd(19)+ORDEN.map(d=>pad(R.cont[d][k],4)).join('')));
+      const porFila=Object.keys(R.codigosFila).map(k=>`  ${NOMBRE_FILA[k].padEnd(18)} ${R.codigosFila[k].length?R.codigosFila[k].join(' / '):'—'}`);
+      const marcados=PARTES.filter(p=>p.tipo==='lista').map(p=>{
+        const si=p.items.map((it,i)=>resp[key(p.id,i)]==='SI'?`  ${i+1}. ${it.t}${it.dim?' ['+it.dim+']':''}`:null).filter(Boolean);
+        return `${p.titulo.toUpperCase()} — SÍ (${si.length})\n${si.join('\n')||'  (ninguna)'}`;
+      });
+      const notas=PARTES.filter(p=>p.tipo==='escala').map(p=>`${p.titulo.toUpperCase()}\n`+p.items.map((it,i)=>`  ${it.t.padEnd(42)} ${resp[key(p.id,i)]??'—'}`).join('\n'));
+      const resp_=Object.entries(R.respaldo).map(([k,v])=>`  ${NOMBRE_FILA[k].padEnd(14)} SÍ: ${v.siPunt}/${v.tot} puntuados${v.mostrados!==v.tot?` (${v.si}/${v.mostrados} mostrados)`:''}`).join('\n');
+      return `INVENTARIO DE PREFERENCIAS VOCACIONALES - JOHN L. HOLLAND (protocolo completo)
+=================================================================
+Nombre: ${patientInfo.nombre||'(no indicado)'}
+Edad: ${patientInfo.edad||'(no indicada)'}
+Fecha: ${patientInfo.fecha}
+
+CÓDIGO HOLLAND: ${linea}
+
+SUMA POR DIMENSIÓN (máx. ${MAX_SUMA})
+${R.ord.map(r=>`  ${r.codigo} - ${r.nombre.padEnd(13)} ${pad(r.puntaje,2)}/${MAX_SUMA}`).join('\n')}
+
+HOJA DE RESPUESTAS
+${hoja.join('\n')}
+
+LUGARES
+${lug.join('\n')}
+
+CÓDIGO POR PARTE (referencia)
+${porFila.join('\n')}
+
+NIVEL DE RESPALDO (ítems marcados SÍ)
+${resp_}
+
+${marcados.join('\n\n')}
+
+${notas.join('\n\n')}
+
+NOTAS
+${patientInfo.notas||'(sin notas)'}`;
+    }
+
+    // ── Componente principal ───────────────────────────────────────────────────
+    function HollandAmpliado() {
+      const [stage,setStage]             = useState('welcome');
+      const [patientInfo,setPatientInfo] = useState({ nombre:'', edad:'', fecha:new Date().toISOString().split('T')[0], notas:'' });
+      const [resp,setResp]               = useState({});
+      const [pagina,setPagina]           = useState(0);
+      const [loaded,setLoaded]           = useState(false);
+      const [saveStatus,setSaveStatus]   = useState('');
+      const [enviando,setEnviando]       = useState(false);
+
+      useEffect(()=>{
+        try {
+          const saved=localStorage.getItem(STORAGE_KEY);
+          if(saved){
+            const d=JSON.parse(saved);
+            if(d.patientInfo) setPatientInfo(d.patientInfo);
+            if(d.resp) setResp(d.resp);
+            if(d.stage) setStage(d.stage);
+            if(typeof d.pagina==='number') setPagina(Math.min(d.pagina,PAGINAS.length-1));
+          }
+        } catch(e){}
+        setLoaded(true);
+      },[]);
+      useEffect(()=>{
+        if(!loaded) return;
+        try {
+          localStorage.setItem(STORAGE_KEY,JSON.stringify({ patientInfo, resp, stage, pagina }));
+          setSaveStatus('Guardado ✓'); setTimeout(()=>setSaveStatus(''),1500);
+        } catch(e){}
+      },[patientInfo,resp,stage,pagina,loaded]);
+
+      const marcar=(k,val)=>setResp(prev=>{ const n={...prev}; if(n[k]===val) delete n[k]; else n[k]=val; return n; });
+      const completados=Object.keys(resp).length;
+      const progreso=completados/TOTAL_ITEMS*100;
+      const contadosEn=(p)=>p.items.filter((_,i)=>resp[key(p.id,i)]!==undefined).length;
+      const irA=(i)=>{ setPagina(Math.max(0,Math.min(i,PAGINAS.length-1))); window.scrollTo(0,0); };
+
+      const resetAll=()=>{
+        if(window.confirm('¿Está seguro/a de que desea borrar todas las respuestas y comenzar de nuevo?')){
+          setResp({}); setPatientInfo({ nombre:'', edad:'', fecha:new Date().toISOString().split('T')[0], notas:'' });
+          setPagina(0); setStage('welcome');
+          try{ localStorage.removeItem(STORAGE_KEY); }catch(e){}
+        }
+      };
+      const exportResults=()=>{
+        const text=textoResultado(patientInfo,resp);
+        const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a'); a.href=url;
+        a.download=`Holland_completo_${(patientInfo.nombre||'paciente').replace(/\s+/g,'_')}_${patientInfo.fecha}.txt`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      };
+      const enviarPorEmail=async()=>{
+        setEnviando(true); setSaveStatus('Enviando...');
+        try {
+          emailjs.init(EMAILJS_PUBLIC_KEY);
+          await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+            paciente_nombre: patientInfo.nombre||'Paciente',
+            paciente_email:  patientInfo.email||'(no indicado)',
+            respuestas:      textoResultado(patientInfo,resp),
+          });
+          setSaveStatus('¡Correo enviado! ✓');
+        } catch(err){ setSaveStatus('Error al enviar. Descargue el archivo e imprímalo.'); }
+        finally { setEnviando(false); setTimeout(()=>setSaveStatus(''),5000); }
+      };
+      const copyToClipboard=async()=>{
+        try{ await navigator.clipboard.writeText(textoResultado(patientInfo,resp)); setSaveStatus('Copiado ✓'); setTimeout(()=>setSaveStatus(''),2000); }
+        catch(e){ setSaveStatus('No se pudo copiar'); }
+      };
+
+      // ── BIENVENIDA ───────────────────────────────────────────────────────────
+      if(stage==='welcome') return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-4 sm:p-6">
+          <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div className="bg-gradient-to-r from-blue-700 to-indigo-700 text-white p-6 sm:p-8">
+              <h1 className="text-2xl sm:text-3xl font-serif font-bold mb-2">Inventario de Preferencias Vocacionales</h1>
+              <p className="text-blue-100 text-sm">John L. Holland — protocolo completo</p>
+            </div>
+            <div className="p-6 sm:p-8 space-y-6">
+              <div className="bg-amber-50 border-l-4 border-amber-400 p-4 rounded">
+                <h2 className="font-semibold text-amber-900 mb-2">Cómo funciona</h2>
+                <p className="text-sm text-amber-900 mb-2">El cuestionario tiene <strong>cinco partes</strong> y toma entre 25 y 35 minutos:</p>
+                <ol className="text-sm text-amber-900 space-y-1 ml-4 list-decimal list-inside">
+                  {PARTES.map(p=><li key={p.id}><strong>{p.titulo}</strong> — {p.items.length} ítems</li>)}
+                </ol>
+                <p className="text-sm text-amber-900 mt-3">En las partes 1 a 3 marque <strong>SÍ</strong> o <strong>NO</strong> en cada ítem (deje en blanco si está indeciso/a). En las partes 4 y 5 califíquese con una nota de 1 a 7.</p>
+                <p className="text-sm text-amber-900 mt-2 italic">No hay respuestas correctas o incorrectas. Responda con honestidad.</p>
+              </div>
+              <div className="space-y-4">
+                <h2 className="font-semibold text-slate-800 text-lg flex items-center gap-2"><User/> Datos del paciente</h2>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Nombre completo</label>
+                  <input type="text" value={patientInfo.nombre} onChange={e=>setPatientInfo({...patientInfo,nombre:e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Nombre y apellido"/>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Edad</label>
+                    <input type="number" value={patientInfo.edad} onChange={e=>setPatientInfo({...patientInfo,edad:e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500" placeholder="Años"/>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Fecha</label>
+                    <input type="date" value={patientInfo.fecha} onChange={e=>setPatientInfo({...patientInfo,fecha:e.target.value})} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"/>
+                  </div>
+                </div>
+              </div>
+              {completados>0&&<div className="bg-blue-50 border border-blue-200 rounded-lg p-4"><p className="text-sm text-blue-900">Tiene una sesión guardada con <strong>{completados}</strong> respuestas. Puede continuar donde lo dejó.</p></div>}
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <button onClick={()=>setStage('questionnaire')} className="flex-1 bg-blue-700 hover:bg-blue-800 text-white font-medium py-3 px-6 rounded-lg transition-colors shadow-sm">
+                  {completados>0?'Continuar cuestionario':'Comenzar cuestionario'}
+                </button>
+                {completados>0&&<button onClick={resetAll} className="px-4 py-3 border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg flex items-center justify-center gap-2"><RotateCcw/> Reiniciar</button>}
+              </div>
+              <p className="text-xs text-slate-500 text-center pt-4 border-t border-slate-100">Sus respuestas se guardan automáticamente en este dispositivo. Al finalizar, podrá enviarlas directamente a su psicóloga.</p>
+            </div>
+          </div>
+        </div>
+      );
+
+      // ── RESULTADOS ───────────────────────────────────────────────────────────
+      if(stage==='results'){
+        const R=calcularResultado(resp);
+        const codPpal=R.codigos[0]||'---';
+        const hayEmpate=R.codigos.length>1;
+        const letrasD=[...new Set(R.codigos.join('').split(''))];
+        const tipDesc=letrasD.map(c=>R.riasec[c]).filter(Boolean).sort((a,b)=>b.puntaje-a.puntaje);
+        const maxP=Math.max(...R.ord.map(r=>r.puntaje),1);
+        function etiqPos(idx,tips){
+          const act=tips[idx],ant=idx>0?tips[idx-1]:null,sig=idx<tips.length-1?tips[idx+1]:null;
+          const eA=ant&&ant.puntaje===act.puntaje,eS=sig&&sig.puntaje===act.puntaje;
+          let pos=1; for(let i=0;i<idx;i++) if(tips[i].puntaje!==act.puntaje) pos++;
+          const ords=['PRIMERA','SEGUNDA','TERCERA','CUARTA','QUINTA','SEXTA'];
+          return `${ords[pos-1]||pos+'ª'} TIPOLOGÍA${eA||eS?' (EMPATE)':''}`;
+        }
+        const badge=(l)=> l===1?'bg-amber-400 text-amber-950':l===2?'bg-slate-300 text-slate-800':l===3?'bg-orange-200 text-orange-900':'';
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 p-3 sm:p-6">
+            <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden">
+              <div className="bg-gradient-to-r from-emerald-700 to-teal-700 text-white p-6 sm:p-8">
+                <h1 className="text-2xl sm:text-3xl font-serif font-bold mb-2">Su informe vocacional</h1>
+                <p className="text-emerald-100 text-sm">Resultados del Inventario de Holland — protocolo completo</p>
+              </div>
+              <div className="p-4 sm:p-8 space-y-6">
+                <div className="bg-slate-50 rounded-lg p-4 space-y-1.5">
+                  <div className="flex justify-between text-sm"><span className="text-slate-600">Nombre:</span><span className="font-medium">{patientInfo.nombre||'(no indicado)'}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-slate-600">Edad:</span><span className="font-medium">{patientInfo.edad||'(no indicada)'}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-slate-600">Fecha:</span><span className="font-medium">{patientInfo.fecha}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-slate-600">Ítems respondidos:</span><span className="font-medium">{completados} de {TOTAL_ITEMS}</span></div>
+                </div>
+
+                <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white rounded-2xl p-5 sm:p-6 text-center">
+                  <div className="text-xs uppercase tracking-widest text-slate-400 mb-2">Su Código Holland</div>
+                  {hayEmpate?(
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {R.codigos.map(c=><div key={c} className="font-mono font-bold text-2xl sm:text-3xl tracking-widest bg-white/10 px-4 py-2 rounded-lg border border-white/20">{c}</div>)}
+                      </div>
+                      <p className="text-xs text-slate-400 italic mt-2">{R.codigos.length} combinaciones equivalentes por empate</p>
+                    </div>
+                  ):<div className="font-mono font-bold text-4xl sm:text-5xl tracking-widest">{codPpal}</div>}
+                  <div className="mt-3 text-sm text-slate-300">{tipDesc.map(t=>t.nombre).join(' · ')}</div>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-6">
+                  <h2 className="font-semibold text-slate-800 mb-1 text-center">Perfil en el hexágono RIASEC</h2>
+                  <p className="text-xs text-slate-500 text-center mb-3">Suma ponderada de las cinco partes (máximo {MAX_SUMA})</p>
+                  <HexagonoRIASEC codigosDestacados={letrasD} puntajes={R.riasec} maxP={MAX_SUMA}/>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="bg-gradient-to-r from-slate-800 to-slate-700 text-white p-4">
+                    <h2 className="font-semibold">Hoja de respuestas</h2>
+                    <p className="text-xs text-slate-300 mt-1">Puntaje por parte y dimensión. Se destacan los tres más altos de cada fila (1º · 2º · 3º).</p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead><tr className="bg-slate-50 text-slate-600">
+                        <th className="text-left p-2 font-medium">Parte</th>
+                        {ORDEN.map(d=><th key={d} className="p-2 font-bold" style={{color:RIASEC_INFO[d].hex}}>{d}</th>)}
+                        <th className="p-2 font-medium text-slate-400">máx.</th>
+                      </tr></thead>
+                      <tbody>
+                        {Object.keys(R.filas).map(k=>(
+                          <tr key={k} className="border-t border-slate-100">
+                            <td className="p-2 text-slate-700">{NOMBRE_FILA[k]}</td>
+                            {ORDEN.map(d=>{ const l=R.lugares[k][d]; return (
+                              <td key={d} className="p-2 text-center">
+                                <span className={`inline-flex items-center justify-center min-w-[2.2rem] px-1.5 py-0.5 rounded-md font-semibold ${l?badge(l):'text-slate-500'}`}>
+                                  {R.filas[k][d]}{l?<sup className="ml-0.5 text-[9px]">{l}º</sup>:null}
+                                </span>
+                              </td>); })}
+                            <td className="p-2 text-center text-slate-400">{MAX_FILA[k]}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="bg-gradient-to-r from-slate-800 to-slate-700 text-white p-4">
+                    <h2 className="font-semibold">Lugares obtenidos</h2>
+                    <p className="text-xs text-slate-300 mt-1">Primeros lugares ×3, segundos ×2, terceros ×1</p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead><tr className="bg-slate-50 text-slate-600">
+                        <th className="text-left p-2 font-medium"></th>
+                        {ORDEN.map(d=><th key={d} className="p-2 font-bold" style={{color:RIASEC_INFO[d].hex}}>{d}</th>)}
+                      </tr></thead>
+                      <tbody>
+                        {[['Primeros lugares (×3)','primeros'],['Segundos lugares (×2)','segundos'],['Terceros lugares (×1)','terceros']].map(([n,k])=>(
+                          <tr key={k} className="border-t border-slate-100"><td className="p-2 text-slate-700">{n}</td>{ORDEN.map(d=><td key={d} className="p-2 text-center text-slate-700">{R.cont[d][k]}</td>)}</tr>
+                        ))}
+                        <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold"><td className="p-2 text-slate-800">SUMA</td>{ORDEN.map(d=><td key={d} className="p-2 text-center" style={{color:RIASEC_INFO[d].hex}}>{R.cont[d].suma}</td>)}</tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="bg-gradient-to-r from-slate-800 to-slate-700 text-white p-4">
+                    <h2 className="font-semibold">Puntajes finales</h2>
+                    <p className="text-xs text-slate-300 mt-1">Suma por dimensión (máximo {MAX_SUMA})</p>
+                  </div>
+                  <div className="p-4 space-y-2.5">
+                    {R.ord.map((r,i)=>{ const c=colorClasses[r.color]; return (
+                      <div key={r.codigo} className={`${c.bg} ${c.border} border rounded-lg p-3`}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className={`${c.solid} text-white text-xs font-bold w-6 h-6 rounded flex items-center justify-center`}>{r.codigo}</span>
+                            <span className={`font-semibold text-sm ${c.text}`}>{r.nombre}</span>
+                            {i===0&&r.puntaje>0&&<span className="text-[10px] bg-yellow-200 text-yellow-900 px-1.5 py-0.5 rounded font-medium">DOMINANTE</span>}
+                          </div>
+                          <span className={`font-bold text-sm ${c.text}`}>{r.puntaje} <span className="text-xs font-normal opacity-70">/ {r.total}</span></span>
+                        </div>
+                        <div className="w-full bg-white/60 rounded-full h-2 overflow-hidden"><div className={`${c.bar} h-full transition-all duration-500`} style={{width:`${(r.puntaje/maxP)*100}%`}}/></div>
+                      </div>); })}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <h2 className="font-semibold text-slate-800 text-base sm:text-lg">Sus tipologías dominantes</h2>
+                  {tipDesc.length===0&&<p className="text-sm text-slate-500 italic">Sin respuestas suficientes para determinar tipologías.</p>}
+                  {tipDesc.map((r,i)=><TarjetaTipoRIASEC key={r.codigo} codigo={r.codigo} etiquetaPosicion={etiqPos(i,tipDesc)} puntaje={r.puntaje} total={r.total}/>)}
+                </div>
+
+                <details className="bg-slate-50 rounded-xl border border-slate-200">
+                  <summary className="cursor-pointer p-4 font-semibold text-slate-800 text-sm hover:bg-slate-100">🔎 Ver perfil por parte y nivel de respaldo</summary>
+                  <div className="p-4 pt-0 space-y-3">
+                    <div className="bg-white rounded-lg p-3 border border-slate-200">
+                      <div className="text-xs font-semibold text-slate-700 mb-2">Código de cada parte por separado</div>
+                      <div className="space-y-1">
+                        {Object.keys(R.codigosFila).map(k=>(
+                          <div key={k} className="flex justify-between text-sm"><span className="text-slate-600">{NOMBRE_FILA[k]}</span><span className="font-mono font-semibold text-slate-800">{R.codigosFila[k].length?R.codigosFila[k].join(' / '):'—'}</span></div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="bg-white rounded-lg p-3 border border-slate-200">
+                      <div className="text-xs font-semibold text-slate-700 mb-2">Ítems marcados SÍ (sobre los que puntúan)</div>
+                      <div className="space-y-1">
+                        {Object.entries(R.respaldo).map(([k,v])=>(
+                          <div key={k} className="flex justify-between text-sm"><span className="text-slate-600">{NOMBRE_FILA[k]}</span><span className="font-semibold text-slate-800">{v.siPunt} / {v.tot}{v.mostrados!==v.tot&&<span className="text-xs font-normal text-slate-500"> ({v.si} de {v.mostrados} mostrados)</span>}</span></div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </details>
+
+                <details className="bg-slate-50 rounded-xl border border-slate-200">
+                  <summary className="cursor-pointer p-4 font-semibold text-slate-800 text-sm hover:bg-slate-100">📚 Ver descripción de las 6 categorías RIASEC</summary>
+                  <div className="p-4 pt-0 space-y-3">
+                    {Object.entries(RIASEC_INFO).map(([cod,info])=>(
+                      <div key={cod} className="bg-white rounded-lg p-3 border border-slate-200">
+                        <div className="flex items-center gap-2 mb-1"><span className="text-xl">{info.icono}</span><span className="font-bold text-sm" style={{color:info.hex}}>{cod} — {info.nombre}</span><span className="text-[10px] text-slate-500 italic">"{info.lema}"</span></div>
+                        <p className="text-xs text-slate-600 leading-relaxed">{info.descripcion}</p>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+
+                <div className="bg-gradient-to-br from-purple-50 via-pink-50 to-amber-50 border border-purple-200 rounded-2xl p-4 sm:p-6">
+                  <div className="text-center mb-4"><h2 className="font-serif font-bold text-xl text-slate-800">Reflexión: el Ikigai</h2><p className="text-xs text-slate-600 mt-1">Una mirada complementaria al sentido vocacional</p></div>
+                  <IkigaiSVG/>
+                  <div className="mt-5 space-y-3 text-sm text-slate-700 leading-relaxed">
+                    <p>El <strong>Ikigai</strong> (生き甲斐) es el concepto japonés de <em>"razón de ser"</em>. Surge en la intersección de lo que amas, para lo que eres bueno, lo que el mundo necesita y lo que pueden pagarte.</p>
+                    <p className="italic text-slate-600 text-xs border-l-2 border-purple-300 pl-3">Llevemos a la próxima sesión una reflexión: ¿qué actividades dentro de su código Holland se acercarían más al centro de su Ikigai?</p>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Notas adicionales (opcional)</label>
+                  <textarea value={patientInfo.notas} onChange={e=>setPatientInfo({...patientInfo,notas:e.target.value})} rows={3} className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm" placeholder="Comentarios o reflexiones para su psicóloga..."/>
+                </div>
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <h3 className="font-semibold text-blue-900 mb-2 text-sm">📨 Cómo enviar sus resultados</h3>
+                  <ol className="text-sm text-blue-900 space-y-1.5 ml-1 list-decimal list-inside">
+                    <li>Presione <strong>"Enviar a mi psicóloga"</strong> — llegará a dunnerpaola@gmail.com.</li>
+                    <li>También puede <strong>descargar el archivo</strong> con el detalle completo.</li>
+                  </ol>
+                </div>
+                <div className="space-y-2">
+                  <button onClick={enviarPorEmail} disabled={enviando} className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold py-3 px-6 rounded-lg transition-colors shadow-sm">{enviando?'⏳ Enviando...':'✉️ Enviar a mi psicóloga'}</button>
+                  <button onClick={exportResults} className="w-full bg-blue-700 hover:bg-blue-800 text-white font-medium py-3 px-6 rounded-lg transition-colors shadow-sm flex items-center justify-center gap-2"><Download/> Descargar archivo (.txt)</button>
+                  <button onClick={copyToClipboard} className="w-full bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium py-3 px-6 rounded-lg flex items-center justify-center gap-2"><FileText/> Copiar al portapapeles</button>
+                </div>
+                {saveStatus&&<p className="text-center text-sm text-emerald-700 font-medium">{saveStatus}</p>}
+                <div className="flex flex-col sm:flex-row gap-2 pt-4 border-t border-slate-100">
+                  <button onClick={()=>{setStage('questionnaire');irA(0);}} className="flex-1 px-4 py-2 text-sm border border-slate-300 text-slate-700 hover:bg-slate-50 rounded-lg">Revisar respuestas</button>
+                  <button onClick={resetAll} className="flex-1 px-4 py-2 text-sm border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg flex items-center justify-center gap-2"><RotateCcw/> Nuevo cuestionario</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // ── CUESTIONARIO ─────────────────────────────────────────────────────────
+      const { parte, pag } = PAGINAS[pagina];
+      const ini=pag*parte.porPagina, fin=Math.min(ini+parte.porPagina, parte.items.length);
+      const itemsPag=parte.items.slice(ini,fin);
+      const esUltima=pagina===PAGINAS.length-1;
+      const primeraDeParte=PAGINAS.findIndex(x=>x.parte.id===parte.id);
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+          <div className="sticky top-0 bg-white border-b border-slate-200 shadow-sm z-10">
+            <div className="max-w-2xl mx-auto p-4">
+              <div className="flex items-center justify-between mb-2">
+                <button onClick={()=>setStage('welcome')} className="text-sm text-slate-600 hover:text-slate-900 flex items-center gap-1"><ChevronLeft/> Inicio</button>
+                <div className="text-sm text-slate-600"><span className="font-medium text-slate-900">{completados}</span> de {TOTAL_ITEMS}</div>
+              </div>
+              <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden"><div className="bg-gradient-to-r from-blue-600 to-indigo-600 h-full transition-all duration-300" style={{width:`${progreso}%`}}/></div>
+              <div className="flex gap-1 mt-3 overflow-x-auto">
+                {PARTES.map(p=>{ const n=contadosEn(p), done=n===p.items.length, cur=p.id===parte.id; return (
+                  <button key={p.id} onClick={()=>irA(PAGINAS.findIndex(x=>x.parte.id===p.id))} title={`${p.titulo}: ${n}/${p.items.length}`}
+                    className={`flex-1 min-w-[4.5rem] text-[11px] sm:text-xs px-2 py-1.5 rounded-md font-medium whitespace-nowrap transition-colors ${cur?'bg-blue-700 text-white':done?'bg-emerald-100 text-emerald-700':n>0?'bg-amber-50 text-amber-700':'bg-slate-100 text-slate-500'}`}>
+                    {p.num}. {p.corto}
+                  </button>); })}
+              </div>
+              <div className="flex justify-between items-center mt-2">
+                <span className="text-xs text-slate-500">Parte {parte.num} · Página {pag+1} de {parte.paginas}</span>
+                {saveStatus&&<span className="text-xs text-emerald-600">{saveStatus}</span>}
+              </div>
+            </div>
+          </div>
+
+          <div className="max-w-2xl mx-auto p-4 sm:p-6">
+            {pag===0&&(
+              <div className="bg-amber-50 border-l-4 border-amber-400 p-4 rounded mb-4">
+                <div className="text-xs uppercase tracking-wider text-amber-700 font-semibold">Parte {parte.num} de {PARTES.length}</div>
+                <h2 className="font-semibold text-amber-900 text-lg">{parte.titulo}</h2>
+                <p className="text-sm text-amber-900 mt-1">{parte.instr}</p>
+              </div>
+            )}
+            <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 mb-4">
+              {parte.pregunta&&<p className="text-sm text-slate-600 mb-4 italic">{parte.pregunta}</p>}
+              {parte.tipo==='escala'&&<p className="text-sm text-slate-600 mb-4 italic">1 = muy por debajo de los demás · 7 = muy por encima de los demás</p>}
+              <div className="space-y-2">
+                {itemsPag.map((it,idx)=>{
+                  const ii=ini+idx, k=key(parte.id,ii), v=resp[k];
+                  if(parte.tipo==='lista') return (
+                    <div key={k} className={`p-3 rounded-lg border transition-colors ${v?'bg-slate-50':'bg-white'} border-slate-200`}>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0"><span className="text-xs text-slate-400 font-mono">{ii+1}.</span><span className="ml-2 text-slate-800 text-sm sm:text-base">{it.t}</span></div>
+                        <div className="flex gap-1.5 shrink-0">
+                          <button onClick={()=>marcar(k,'SI')} className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1 ${v==='SI'?'bg-emerald-600 text-white shadow-sm':'bg-white border border-slate-300 text-slate-600 hover:bg-emerald-50 hover:border-emerald-400'}`}><Check/> SÍ</button>
+                          <button onClick={()=>marcar(k,'NO')} className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all flex items-center gap-1 ${v==='NO'?'bg-rose-600 text-white shadow-sm':'bg-white border border-slate-300 text-slate-600 hover:bg-rose-50 hover:border-rose-400'}`}><X/> NO</button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                  return (
+                    <div key={k} className={`p-3 rounded-lg border transition-colors ${v?'bg-slate-50':'bg-white'} border-slate-200`}>
+                      <div className="text-slate-800 text-sm sm:text-base mb-2"><span className="text-xs text-slate-400 font-mono mr-2">{ii+1}.</span>{it.t}</div>
+                      <div className="grid grid-cols-7 gap-1">
+                        {[1,2,3,4,5,6,7].map(n=>(
+                          <button key={n} onClick={()=>marcar(k,n)} className={`py-2 rounded-md text-sm font-semibold transition-all ${v===n?'bg-blue-700 text-white shadow-sm':'bg-white border border-slate-300 text-slate-600 hover:bg-blue-50 hover:border-blue-400'}`}>{n}</button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 bg-white rounded-2xl shadow-sm p-3 sm:p-4">
+              <button onClick={()=>irA(pagina-1)} disabled={pagina===0} className="px-4 py-2 rounded-lg text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 flex items-center gap-1"><ChevronLeft/> Anterior</button>
+              <div className="text-xs text-slate-500 hidden sm:block">Ítems {ini+1}–{fin} de {parte.items.length}</div>
+              {!esUltima?(
+                <button onClick={()=>irA(pagina+1)} className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-700 hover:bg-blue-800 text-white flex items-center gap-1">Siguiente <ChevronRight/></button>
+              ):(
+                <button onClick={()=>{setStage('results');window.scrollTo(0,0);}} className="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-700 hover:bg-emerald-800 text-white flex items-center gap-1">Finalizar <Check/></button>
+              )}
+            </div>
+            <div className="mt-4 bg-white rounded-2xl shadow-sm p-3 sm:p-4">
+              <p className="text-xs text-slate-500 mb-2">Páginas de la parte {parte.num}:</p>
+              <div className="grid grid-cols-8 gap-1.5">
+                {Array.from({length:parte.paginas},(_,i)=>{
+                  const ss=i*parte.porPagina, se=Math.min(ss+parte.porPagina,parte.items.length);
+                  let sa=0; for(let x=ss;x<se;x++) if(resp[key(parte.id,x)]!==undefined) sa++;
+                  const done=sa===(se-ss), cur=i===pag;
+                  return <button key={i} onClick={()=>irA(primeraDeParte+i)} className={`aspect-square rounded text-xs font-medium transition-colors ${cur?'bg-blue-700 text-white':done?'bg-emerald-100 text-emerald-700 hover:bg-emerald-200':sa>0?'bg-amber-50 text-amber-700 hover:bg-amber-100':'bg-slate-100 text-slate-500 hover:bg-slate-200'}`} title={`Página ${i+1}: ${sa}/${se-ss}`}>{i+1}</button>;
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ── Render ────────────────────────────────────────────────────────────────
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<HollandAmpliado/>);
+  </script>
+</body>
+</html>
